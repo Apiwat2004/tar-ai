@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0c1220">
+<title>Tar AI - Personal Assistant</title>
+<style>
+:root{color-scheme:dark;--bg:#0c1220;--panel:#141d2e;--line:#28364d;--text:#edf3ff;--muted:#9aabc5;--accent:#78aaff;--green:#8ee3b0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px system-ui,-apple-system,"Noto Sans Thai",sans-serif;min-height:100vh;display:flex;justify-content:center}
+main{width:min(760px,100%);height:100dvh;min-height:480px;display:flex;flex-direction:column;padding:14px;gap:10px}
+header{display:flex;align-items:center;gap:12px;padding:8px 4px}.logo{width:46px;height:46px;border-radius:15px;background:#263b60;display:grid;place-items:center;font-size:25px}.title{font-weight:750;font-size:20px}.sub{color:var(--muted);font-size:12px}
+#chat{flex:1;min-height:0;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:15px;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:90%;padding:12px 14px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}.ai{align-self:flex-start;background:#202d43;border-bottom-left-radius:5px}.user{align-self:flex-end;background:#315b9b;border-bottom-right-radius:5px}
+form{display:flex;gap:8px;background:var(--panel);border:1px solid var(--line);padding:8px;border-radius:18px}textarea{flex:1;min-width:0;resize:none;max-height:130px;border:0;outline:0;background:transparent;color:var(--text);font:inherit;padding:9px}button{border:0;border-radius:13px;background:var(--accent);color:#081326;font-weight:700;padding:0 17px;cursor:pointer;font:inherit;font-weight:700}button:active{opacity:.8}.tools{display:flex;justify-content:space-between;align-items:center;gap:8px}.toolbtn{background:transparent;color:var(--muted);padding:6px 10px;font-size:13px}footer{font-size:11px;color:var(--muted);text-align:center}.status{font-size:12px;color:var(--green)}
+</style>
+</head>
+<body><main>
+<header><div class="logo">🤖</div><div><div class="title">Tar AI</div><div class="sub">ผู้ช่วยส่วนตัว · ระบบจำข้อมูลในเครื่อง</div></div></header>
+<div id="chat" aria-live="polite"></div>
+<div class="tools"><span id="status" class="status">ความจำเก็บในเบราว์เซอร์นี้</span><div><button type="button" id="memory" class="toolbtn">ดูความจำ</button><button type="button" id="clear" class="toolbtn">ล้างแชต</button></div></div>
+<form id="form"><textarea id="input" rows="1" placeholder="พิมพ์ข้อความ หรือ ‘จำไว้ว่า...’" aria-label="ข้อความ"></textarea><button type="submit">ส่ง</button></form>
+<footer>ต้นแบบส่วนตัว · ยังไม่ได้เชื่อมต่อโมเดล AI ออนไลน์</footer>
+</main>
+<script>
+(()=>{
+const chat=document.querySelector('#chat'),form=document.querySelector('#form'),input=document.querySelector('#input'),status=document.querySelector('#status');
+const CHAT_KEY='tar_ai_chat_v2',MEM_KEY='tar_ai_memory_v2';let messages=[],memory={};
+try{messages=JSON.parse(localStorage.getItem(CHAT_KEY)||'[]');if(!Array.isArray(messages))messages=[]}catch{messages=[]}
+try{memory=JSON.parse(localStorage.getItem(MEM_KEY)||'{}');if(!memory||typeof memory!=='object'||Array.isArray(memory))memory={}}catch{memory={}}
+const saveChat=()=>{try{localStorage.setItem(CHAT_KEY,JSON.stringify(messages))}catch{status.textContent='พื้นที่จัดเก็บเต็มหรือเบราว์เซอร์ไม่อนุญาต'}};
+const saveMemory=()=>{try{localStorage.setItem(MEM_KEY,JSON.stringify(memory))}catch{status.textContent='บันทึกความจำไม่สำเร็จ'}};
+function add(role,text){messages.push({role,text,at:Date.now()});if(messages.length>150)messages=messages.slice(-150);saveChat();render()}
+function render(){chat.replaceChildren();if(!messages.length){const welcome=document.createElement('div');welcome.className='msg ai';welcome.textContent='สวัสดีครับ ผม Tar AI 👋\n\nลองสอนผมด้วยคำว่า “จำไว้ว่า...” เช่น\nจำไว้ว่าแบตโดรนของผมเป็น 12S\n\nจากนั้นลองถามว่า แบตโดรนของผมกี่ S';chat.appendChild(welcome)}else{for(const m of messages){const d=document.createElement('div');d.className='msg '+(m.role==='user'?'user':'ai');d.textContent=m.text;chat.appendChild(d)}}chat.scrollTop=chat.scrollHeight}
+function normalize(s){return s.toLowerCase().replace(/[\s\u200b]+/g,' ').trim()}
+function answer(raw){const t=raw.trim();const lower=t.toLowerCase();
+// User teaches a fact: "จำไว้ว่า..." or "ช่วยจำว่า..."
+let learn=t.match(/^(?:จำไว้ว่า|ช่วยจำว่า|บันทึกว่า)\s*(.+)$/i);
+if(learn){let fact=learn[1].trim().replace(/[.!。]+$/,'');if(!fact)return 'บอกข้อมูลที่ต้องการให้จำต่อจากคำว่า “จำไว้ว่า” ได้เลยครับ';let split=fact.match(/^(.+?)\s+(?:คือ|เป็น|เท่ากับ)\s+(.+)$/);let key=split?split[1].trim():fact;let value=split?split[2].trim():fact;memory[key]=value;saveMemory();status.textContent='บันทึกความจำแล้ว';return 'รับทราบครับ ผมบันทึกไว้ในความจำของเบราว์เซอร์นี้แล้วว่า\n“'+fact+'”\n\nคราวหน้าลองถามเกี่ยวกับข้อมูลนี้ได้ครับ';}
+if(/^(?:ดูความจำ|แสดงความจำ|ผมสอนอะไรไปบ้าง|จำอะไรได้บ้าง)/i.test(t)){return memoryText()}
+if(/^(?:ล้างความจำ|ลบความจำทั้งหมด|ลืมทุกอย่าง)$/i.test(t)){memory={};saveMemory();status.textContent='ล้างความจำแล้ว';return 'ล้างข้อมูลที่ Tar AI จำไว้แล้วครับ';}
+let forget=t.match(/^(?:ลืม|ลบความจำเรื่อง)\s*(.+)$/i);if(forget){let q=normalize(forget[1]),found=Object.keys(memory).filter(k=>normalize(k).includes(q)||normalize(memory[k]).includes(q));if(!found.length)return 'ยังไม่พบข้อมูลที่ตรงกับ “'+forget[1]+'” ในความจำครับ';found.forEach(k=>delete memory[k]);saveMemory();return 'ลบข้อมูลนี้ออกจากความจำแล้วครับ: '+found.join(', ')}
+// Find stored facts by matching key or value keywords in the question.
+const words=normalize(t).split(/[^\p{L}\p{N}]+/u).filter(w=>w.length>1);
+let best=null,bestScore=0;for(const k of Object.keys(memory)){const kw=normalize(k),vw=normalize(memory[k]);let score=0;for(const w of words){if(kw.includes(w))score+=2;if(vw.includes(w))score+=1;}if(normalize(t).includes(kw))score+=4;if(score>bestScore){bestScore=score;best=k}}
+if(best&&bestScore>=2)return 'จากข้อมูลที่คุณเคยสอนผมไว้:\n'+best+' = '+memory[best];
+if(/^(สวัสดี|ดีครับ|ดีค่ะ|หวัดดี)/i.test(t))return 'สวัสดีครับ 😊 Tar AI พร้อมช่วยแล้วครับ ถ้าต้องการให้จำข้อมูล พิมพ์ “จำไว้ว่า...” ได้เลย';
+if(/^(ช่วย|ทำ|ขอ|อยาก|วิธี|อะไร|ยังไง|ทำไง)/i.test(t))return 'ผมรับข้อความแล้วครับ แต่ตอนนี้ยังไม่มีโมเดล AI จริงเชื่อมต่ออยู่\n\nผมสามารถจำข้อมูลที่คุณสอนและค้นคืนให้ได้ เช่น “จำไว้ว่า...” หรือ “ดูความจำ”';
+return 'ตอนนี้ผมยังตอบคำถามทั่วไปได้จำกัด เพราะยังไม่ได้เชื่อมต่อโมเดล AI จริงครับ\n\nถ้าต้องการให้ผมจำข้อมูล ให้พิมพ์:\nจำไว้ว่า [ข้อมูล]\n\nหรือพิมพ์ “ดูความจำ” เพื่อดูสิ่งที่บันทึกไว้';
+}
+function memoryText(){const keys=Object.keys(memory);if(!keys.length)return 'ตอนนี้ยังไม่มีข้อมูลในความจำครับ\nลองสอนด้วยคำว่า “จำไว้ว่า...”';return 'ข้อมูลที่ผมจำไว้ ('+keys.length+' รายการ):\n\n'+keys.map((k,i)=>(i+1)+'. '+k+' = '+memory[k]).join('\n')+'\n\nพิมพ์ “ลืม [คำ]” เพื่อลบข้อมูลที่เกี่ยวข้อง หรือ “ล้างความจำ” เพื่อลบทั้งหมด';}
+form.addEventListener('submit',e=>{e.preventDefault();const t=input.value.trim();if(!t)return;add('user',t);const reply=answer(t);add('ai',reply);input.value='';input.style.height='auto';input.focus()});
+input.addEventListener('input',()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,130)+'px'});
+input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit()}});
+document.querySelector('#clear').addEventListener('click',()=>{messages=[];saveChat();render();status.textContent='ล้างประวัติแชตแล้ว (ความจำยังอยู่)'});
+document.querySelector('#memory').addEventListener('click',()=>add('ai',memoryText()));render();
+})();
+</script></body></html>
